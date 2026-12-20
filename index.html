@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мяч и ворота</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #111827;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .note {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      font-weight: 400;
+      color: #111827;
+    }
+
+    #result {
+      font-size: 20px;
+      font-weight: 700;
+      min-height: 28px;
+      margin-bottom: 8px;
+    }
+
+    #field {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      border: 1px solid #000000;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    #gates {
+      position: absolute;
+      top: 24px;
+      left: 0px;
+      width: 180px;
+      height: 36px;
+      border: 2px solid #000000;
+      background: #ffffff;
+    }
+
+    #ball {
+      position: absolute;
+      top: 470px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #00008b;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="note">К сожалению, весь код был потерян, но игру я восстановил</p>
+    <div id="result"></div>
+
+    <div id="field">
+      <div id="gates"></div>
+      <div id="ball"></div>
+    </div>
+  </div>
+
+  <script>
+    const START_TOP = 470;
+    const field = document.getElementById('field');
+    const gate = document.getElementById('gates');
+    const ball = document.getElementById('ball');
+    const result = document.getElementById('result');
+
+    let ballTop = START_TOP;
+    let ballVelocity = 8;
+    let ballMoving = false;
+    let ballLoopId = null;
+
+    let gateLeft = 0;
+    let gateSpeed = 1.5;
+    let gateDir = 1;
+
+    function moveGate() {
+      const maxLeft = field.clientWidth - gate.offsetWidth;
+      gateLeft += gateSpeed * gateDir;
+
+      if (gateLeft >= maxLeft) {
+        gateLeft = maxLeft;
+        gateDir = -1;
+      } else if (gateLeft <= 0) {
+        gateLeft = 0;
+        gateDir = 1;
+      }
+
+      gate.style.left = `${gateLeft}px`;
+      requestAnimationFrame(moveGate);
+    }
+
+    function moveBallHorizontally(distance) {
+      const currentLeft = parseFloat(getComputedStyle(ball).left) || 0;
+      const half = ball.offsetWidth / 2;
+      const minLeft = half;
+      const maxLeft = field.clientWidth - half;
+      const nextLeft = Math.max(minLeft, Math.min(maxLeft, currentLeft + distance));
+      ball.style.left = `${nextLeft}px`;
+    }
+
+    function moveBall() {
+      ballTop -= ballVelocity;
+      ball.style.top = `${ballTop}px`;
+
+      const ballRect = ball.getBoundingClientRect();
+      const gateRect = gate.getBoundingClientRect();
+
+      if (ballRect.top <= gateRect.bottom) {
+        const hit =
+          ballRect.right > gateRect.left && ballRect.left < gateRect.right;
+        result.textContent = hit ? 'GOAL!' : 'NO GOAL!';
+
+        clearInterval(ballLoopId);
+        ballLoopId = null;
+        ballTop = START_TOP;
+        ball.style.top = `${ballTop}px`;
+        ballMoving = false;
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.code === 'KeyD' || e.code === 'ArrowRight') && !ballMoving) {
+        e.preventDefault();
+        moveBallHorizontally(14);
+      } else if ((e.code === 'KeyA' || e.code === 'ArrowLeft') && !ballMoving) {
+        e.preventDefault();
+        moveBallHorizontally(-14);
+      } else if (e.code === 'Space' && !ballMoving) {
+        e.preventDefault();
+        ballMoving = true;
+        ballLoopId = setInterval(moveBall, 16);
+      }
+    });
+
+    requestAnimationFrame(moveGate);
+  </script>
+</body>
+</html>
