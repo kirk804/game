@@ -29,6 +29,72 @@
       color: #111827;
     }
 
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .power-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .power-btn,
+    .reset-btn {
+      padding: 6px 12px;
+      border: 1px solid #111827;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #111827;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .power-btn.active {
+      background: #00008b;
+      color: #ffffff;
+      border-color: #00008b;
+    }
+
+    .stats-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-start;
+      margin-bottom: 12px;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #f9fafb;
+    }
+
+    .stats-summary {
+      font-size: 15px;
+      line-height: 1.6;
+      min-width: 180px;
+    }
+
+    .stats-table {
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 320px;
+    }
+
+    .stats-table th,
+    .stats-table td {
+      border: 1px solid #d1d5db;
+      padding: 6px 12px;
+      text-align: center;
+    }
+
+    .stats-table th {
+      background: #e5e7eb;
+    }
+
     #result {
       font-size: 20px;
       font-weight: 700;
@@ -69,7 +135,57 @@
 </head>
 <body>
   <div class="page">
-    <p class="note">К сожалению, весь код был потерян, но игру я восстановил</p>
+    <p class="note">Управление: <b>A / D</b> или стрелки — двигать мяч, <b>Пробел</b> — удар, <b>1 / 2 / 3</b> — выбор силы удара</p>
+
+    <div class="controls">
+      <div class="power-group">
+        <span>Сила удара:</span>
+        <button class="power-btn" data-power="weak">1. Слабый (5)</button>
+        <button class="power-btn active" data-power="medium">2. Средний (8)</button>
+        <button class="power-btn" data-power="strong">3. Сильный (13)</button>
+      </div>
+      <button class="reset-btn" id="resetStats">Сбросить статистику</button>
+    </div>
+
+    <div class="stats-panel">
+      <div class="stats-summary">
+        <div><strong>Попадания:</strong> <span id="totalHits">0</span></div>
+        <div><strong>Промахи:</strong> <span id="totalMisses">0</span></div>
+        <div><strong>Всего попыток:</strong> <span id="totalAttempts">0</span></div>
+      </div>
+
+      <table class="stats-table">
+        <thead>
+          <tr>
+            <th>Сила удара</th>
+            <th>Попадания</th>
+            <th>Промахи</th>
+            <th>Всего</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Слабый (5)</td>
+            <td id="weakHits">0</td>
+            <td id="weakMisses">0</td>
+            <td id="weakTotal">0</td>
+          </tr>
+          <tr>
+            <td>Средний (8)</td>
+            <td id="mediumHits">0</td>
+            <td id="mediumMisses">0</td>
+            <td id="mediumTotal">0</td>
+          </tr>
+          <tr>
+            <td>Сильный (13)</td>
+            <td id="strongHits">0</td>
+            <td id="strongMisses">0</td>
+            <td id="strongTotal">0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div id="result"></div>
 
     <div id="field">
@@ -84,15 +200,70 @@
     const gate = document.getElementById('gates');
     const ball = document.getElementById('ball');
     const result = document.getElementById('result');
+    const powerButtons = document.querySelectorAll('.power-btn');
+    const resetStatsBtn = document.getElementById('resetStats');
 
+    const POWERS = {
+      weak: { speed: 5, label: 'Слабый' },
+      medium: { speed: 8, label: 'Средний' },
+      strong: { speed: 13, label: 'Сильный' }
+    };
+
+    let currentPower = 'medium';
     let ballTop = START_TOP;
-    let ballVelocity = 8;
+    let ballVelocity = POWERS[currentPower].speed;
     let ballMoving = false;
     let ballLoopId = null;
 
     let gateLeft = 0;
     let gateSpeed = 1.5;
     let gateDir = 1;
+
+    const stats = {
+      weak: { hits: 0, misses: 0 },
+      medium: { hits: 0, misses: 0 },
+      strong: { hits: 0, misses: 0 }
+    };
+
+    function updateStatsUI() {
+      const totalHits = stats.weak.hits + stats.medium.hits + stats.strong.hits;
+      const totalMisses = stats.weak.misses + stats.medium.misses + stats.strong.misses;
+
+      document.getElementById('totalHits').textContent = totalHits;
+      document.getElementById('totalMisses').textContent = totalMisses;
+      document.getElementById('totalAttempts').textContent = totalHits + totalMisses;
+
+      for (const key of ['weak', 'medium', 'strong']) {
+        const hits = stats[key].hits;
+        const misses = stats[key].misses;
+        document.getElementById(`${key}Hits`).textContent = hits;
+        document.getElementById(`${key}Misses`).textContent = misses;
+        document.getElementById(`${key}Total`).textContent = hits + misses;
+      }
+    }
+
+    function setPower(powerKey) {
+      if (ballMoving || !POWERS[powerKey]) return;
+      currentPower = powerKey;
+      ballVelocity = POWERS[powerKey].speed;
+
+      powerButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.power === powerKey);
+      });
+    }
+
+    powerButtons.forEach((btn) => {
+      btn.addEventListener('click', () => setPower(btn.dataset.power));
+    });
+
+    resetStatsBtn.addEventListener('click', () => {
+      for (const key of ['weak', 'medium', 'strong']) {
+        stats[key].hits = 0;
+        stats[key].misses = 0;
+      }
+      result.textContent = '';
+      updateStatsUI();
+    });
 
     function moveGate() {
       const maxLeft = field.clientWidth - gate.offsetWidth;
@@ -129,7 +300,16 @@
       if (ballRect.top <= gateRect.bottom) {
         const hit =
           ballRect.right > gateRect.left && ballRect.left < gateRect.right;
-        result.textContent = hit ? 'GOAL!' : 'NO GOAL!';
+
+        if (hit) {
+          stats[currentPower].hits += 1;
+          result.textContent = 'GOAL!';
+        } else {
+          stats[currentPower].misses += 1;
+          result.textContent = 'NO GOAL!';
+        }
+
+        updateStatsUI();
 
         clearInterval(ballLoopId);
         ballLoopId = null;
@@ -146,6 +326,12 @@
       } else if ((e.code === 'KeyA' || e.code === 'ArrowLeft') && !ballMoving) {
         e.preventDefault();
         moveBallHorizontally(-14);
+      } else if (e.code === 'Digit1' && !ballMoving) {
+        setPower('weak');
+      } else if (e.code === 'Digit2' && !ballMoving) {
+        setPower('medium');
+      } else if (e.code === 'Digit3' && !ballMoving) {
+        setPower('strong');
       } else if (e.code === 'Space' && !ballMoving) {
         e.preventDefault();
         ballMoving = true;
@@ -153,6 +339,7 @@
       }
     });
 
+    updateStatsUI();
     requestAnimationFrame(moveGate);
   </script>
 </body>
